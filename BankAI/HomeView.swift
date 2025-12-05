@@ -9,14 +9,13 @@ import SwiftUI
 import Charts // Indispensable pour les graphiques
 
 var groupedExpenses: [(category: Category, amount: Double)] {
-    // 1. On regroupe les transactions par catégorie
+
     let grouped = Dictionary(grouping: Transaction.samples.filter { $0.category != .salary }, by: { $0.category })
     
-    // 2. On calcule le total pour chaque groupe
     return grouped.map { category, transactions in
         let total = transactions.reduce(0) { $0 + $1.amount }
         return (category: category, amount: total)
-    }.sorted { $0.amount > $1.amount } // On trie du plus grand au plus petit
+    }.sorted { $0.amount > $1.amount }
 }
 
 var totalAmount: Double {
@@ -27,15 +26,13 @@ struct HomeView: View {
     
     @State private var selectedCount: Double?
     
-    let columns = Array(repeating: GridItem(.flexible()), count: 7)
+    let columns = Array(repeating: GridItem(.flexible(), spacing: 0), count: 7)
     
-    // 2. La fonction qui traduit la position du doigt en Catégorie
     private var selectedCategory: (category: Category, amount: Double)? {
         guard let value = selectedCount else { return nil }
         
         var totalCumule = 0.0
         
-        // On parcourt chaque part pour voir si le doigt tombe dedans
         for item in groupedExpenses {
             totalCumule += item.amount
             if value <= totalCumule {
@@ -58,162 +55,164 @@ struct HomeView: View {
 
     
     var body: some View {
-        VStack {
-            Spacer() // <--- AJOUTÉ ICI : Pousse le contenu vers le centre
-            
-            Text("Vos dépenses")
-                .font(.largeTitle)
-                .bold()
-                .padding(.bottom, 20)
-            
-            VStack {
-                Text("Décembre 2025")
-                    .font(.headline)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.leading)
+        ScrollView {
+            VStack(spacing: 10) {
                 
-                LazyVGrid(columns: columns, spacing: 15) {
-                    ForEach(1...daysInCurrentMonth, id: \.self) { day in
-                        
-                        let transactionsDuJour = Transaction.samples.filter { transaction in
-                            getDayNumber(date: transaction.date) == day && transaction.category != .salary
-                        }
-                        
-                        ZStack {
-                            if transactionsDuJour.isEmpty {
+                Text("BankAI")
+                    .font(.system(size: 40, weight: .bold, design: .rounded))
+                    .foregroundStyle(.blue) // Ton bleu ciel
+                    .padding(.top, 20)
+                    .padding(.bottom, 20)
+                
+                VStack {
+                    Text("Décembre 2025")
+                        .font(.headline)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.leading)
+                    
+                    Divider()
+                        .padding(.bottom, 5)
+                    
+                    LazyVGrid(columns: columns, spacing: 20) { // spacing: 20 pour aérer les lignes verticalement
+                        ForEach(1...daysInCurrentMonth, id: \.self) { day in
+                            
+                            let transactionsDuJour = Transaction.samples.filter { transaction in
+                                getDayNumber(date: transaction.date) == day && transaction.category != .salary
+                            }
+                            
+                            let plusGrosseDepense = transactionsDuJour.max { $0.amount < $1.amount }
+                            
+                            VStack(spacing: 5) {
                                 Text("\(day)")
-                                    .foregroundStyle(.gray.opacity(0.8))
-                                    .font(.caption)
-                            } else {
-                                HStack(spacing: 3) {
-                                    if transactionsDuJour.count >= 1 {
-                                        Circle()
-                                            .frame(width: 6, height: 6)
-                                            .foregroundStyle(transactionsDuJour[0].category.color)
-                                    }
-                                    
-                                    if transactionsDuJour.count >= 2 {
-                                        Circle()
-                                            .frame(width: 6, height: 6)
-                                            .foregroundStyle(transactionsDuJour[1].category.color)
-                                    }
-                                    
-                                    if transactionsDuJour.count > 3 {
-                                        Text("+")
-                                            .font(.caption2)
-                                            .foregroundStyle(Color(.gray))
-                                            .offset(y: -0.79)
-                                    }
+                                    .font(.system(size: 18, weight: .bold))
+                                    .foregroundStyle(.primary)
+                                
+                                if let depense = plusGrosseDepense {
+                                    Capsule()
+                                        .fill(depense.category.color)
+                                        .frame(width: 16, height: 3)
+                                } else {
+                                    Capsule()
+                                        .fill(.clear)
+                                        .frame(width: 16, height: 3)
+                                }
+                                Divider()
+                                    .background(Color.gray.opacity(0))
+                            }
+                            // Zone de clic large et confortable
+                            .frame(maxWidth: .infinity)
+                            .contentShape(Rectangle())
+                            .onTapGesture {
+                                if !transactionsDuJour.isEmpty {
+                                    selectedDayDetails = DayDetail(dayNumber: day)
                                 }
                             }
                         }
-                        .frame(maxWidth: .infinity, minHeight: 30)
-                        
-                        .contentShape(Rectangle())
-                        .onTapGesture {
-                            if !transactionsDuJour.isEmpty {
-                                selectedDayDetails = DayDetail(dayNumber: day)
-                            }
-                        }
                     }
-                }
-                .padding()
-                .background(Color.gray.opacity(0.05))
-                .cornerRadius(15)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 15)
-                        .stroke(Color.gray.opacity(0.3), lineWidth: 1)
-                )
-                .padding(.horizontal)
-                .padding(.bottom, 25)
-            }
-            
-            ZStack {
-                VStack {
-                    if let selected = selectedCategory {
-
-                        Text(selected.category.rawValue)
-                            .foregroundStyle(.gray)
-                        Text("\(selected.amount, specifier: "%.2f") €")
-                            .font(.title2)
-                            .bold()
-                            .foregroundStyle(selected.category.color)
-                    } else {
-                        Text("Total Dépenses")
-                            .foregroundStyle(.gray)
-                        Text("\(groupedExpenses.reduce(0) { $0 + $1.amount }, specifier: "%.2f") €")
-                            .font(.title2)
-                            .bold()
-                    }
+                    .padding(.horizontal)
+                    .padding(.vertical, 10)
+                    .background(Color.gray.opacity(0.03))
+                    .cornerRadius(15)
+                    .padding(.horizontal)
+                    .padding(.bottom, 2)
                 }
                 
-                Chart {
-                    ForEach(groupedExpenses, id: \.category) { transaction in
+                ZStack {
+                    // 1. Le Texte au milieu (Fixe maintenant)
+                    VStack {
+                        Text("Total Dépenses")
+                            .font(.subheadline)
+                            .foregroundStyle(.gray)
+                        
+                        Text("\(totalAmount, specifier: "%.2f") €")
+                            .font(.title) // Bien gros
+                            .bold()
+                            .foregroundStyle(.primary)
+                    }
+                    
+                    // 2. Le Graphique (Décoratif uniquement)
+                    Chart(groupedExpenses, id: \.category) { transaction in
                         SectorMark(
                             angle: .value("Montant", transaction.amount),
-                            innerRadius: .ratio(0.5),
-                            angularInset: 2
+                            innerRadius: .ratio(0.65), // J'ai agrandi le trou pour bien voir le texte
+                            angularInset: 2 // Petit espace blanc entre les parts
                         )
                         .cornerRadius(5)
                         .foregroundStyle(transaction.category.color)
-                        .opacity(selectedCategory != nil && selectedCategory?.category != transaction.category ? 0.3 : 1.0)
-                        
-                        .annotation(position: .overlay) {
-                            if transaction.amount / totalAmount > 0.07 {
-                                Image(systemName: transaction.category.systemIcon)
-                                    .font(.title2)
-                                    .foregroundStyle(.white)
-                                    .shadow(radius: 1)
-                            }
+                        // PLUS d'opacité conditionnelle, plus d'annotations. Juste la couleur.
+                    }
+                    .frame(height: 250)
+                }
+                .padding(.vertical, 15)
+                
+                
+                // --- LA LISTE DÉTAILLÉE (En dessous) ---
+                VStack(spacing: 20) { // Espace entre les lignes
+                    ForEach(groupedExpenses, id: \.category) { item in
+                        HStack {
+                            // A. Le point de couleur
+                            Circle()
+                                .fill(item.category.color)
+                                .frame(width: 12, height: 12)
+                            
+                            // B. Le Nom de la catégorie
+                            Text(item.category.rawValue)
+                                .font(.body)
+                                .fontWeight(.medium) // Un peu plus gras que la normale
+                            
+                            Spacer() // Pousse le prix à droite
+                            
+                            // C. Le Montant
+                            Text("\(item.amount, specifier: "%.2f") €")
+                                .bold()
+                                .foregroundStyle(.primary)
                         }
+                        // Petit trait de séparation discret sous chaque ligne (optionnel)
+                        Divider()
+                            .background(Color.gray.opacity(0.1))
                     }
                 }
-                .chartAngleSelection(value: $selectedCount)
-                .frame(height: 300)
-                .contentShape(Circle())
+                .padding(.horizontal)
             }
-            Spacer()
+            .sheet(item: $selectedDayDetails) { detail in
+                VStack(spacing: 20) {
+                    Capsule()
+                        .fill(Color.gray.opacity(0.4))
+                        .frame(width: 40, height: 5)
+                        .padding(.top)
+                    
+                    Text("Dépenses du \(detail.dayNumber)")
+                        .font(.title2)
+                        .bold()
+                    
+                    let list = Transaction.samples.filter {
+                        getDayNumber(date: $0.date) == detail.dayNumber && $0.category != .salary
+                    }
+                    
+                    List(list) { transaction in
+                        HStack {
+                            Image(systemName: transaction.category.systemIcon)
+                                .foregroundStyle(transaction.category.color)
+                                .font(.title3)
+                                .frame(width: 30)
+                            
+                            VStack(alignment: .leading) {
+                                Text(transaction.name)
+                                    .font(.headline)
+                            }
+                            
+                            Spacer()
+                            
+                            Text("- \(transaction.amount, specifier: "%.2f") €")
+                                .bold()
+                                .foregroundStyle(.red)
+                        }
+                    }
+                    .listStyle(.plain)
+                }
+                .presentationDetents([.medium, .large]) // La feuille prend la moitié de l'écran
+            }
         }
-        .sheet(item: $selectedDayDetails) { detail in
-                  VStack(spacing: 20) {
-                      // Petite poignée grise pour faire joli
-                      Capsule()
-                          .fill(Color.gray.opacity(0.4))
-                          .frame(width: 40, height: 5)
-                          .padding(.top)
-                      
-                      Text("Dépenses du \(detail.dayNumber)")
-                          .font(.title2)
-                          .bold()
-                      
-                      // On récupère la liste pour l'affichage
-                      let list = Transaction.samples.filter {
-                          getDayNumber(date: $0.date) == detail.dayNumber && $0.category != .salary
-                      }
-                      
-                      List(list) { transaction in
-                          HStack {
-                              Image(systemName: transaction.category.systemIcon)
-                                  .foregroundStyle(transaction.category.color)
-                                  .font(.title3)
-                                  .frame(width: 30)
-                              
-                              VStack(alignment: .leading) {
-                                  Text(transaction.name)
-                                      .font(.headline)
-                              }
-                              
-                              Spacer()
-                              
-                              Text("- \(transaction.amount, specifier: "%.2f") €")
-                                  .bold()
-                                  .foregroundStyle(.red)
-                          }
-                      }
-                      .listStyle(.plain)
-                  }
-                  .presentationDetents([.medium, .large]) // La feuille prend la moitié de l'écran
-              }
     }
 }
 
